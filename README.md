@@ -41,4 +41,4 @@ make bench   # startup time
 make update  # vim.pack.update()  (in nvim: :PackUpdate [name], :PackList)
 ```
 
-LSP binaries come from `~/.local/share/nvim/mason/bin` (old LazyVim profile).
+LSP servers: mason.nvim installs any missing one in the background on start. `:Mason` to update/uninstall.

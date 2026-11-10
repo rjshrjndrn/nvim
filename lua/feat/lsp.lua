@@ -1,32 +1,32 @@
--- Native LSP: no lspconfig, no mason. Binaries come from the old mason install.
--- shortcut: reuses ~/.local/share/nvim/mason/bin from the LazyVim profile; install servers via mise/pacman if that dir goes away.
-vim.env.PATH = vim.fn.expand("~/.local/share/nvim/mason/bin") .. ":" .. vim.env.PATH
+-- Native LSP: no lspconfig. mason.nvim only installs the binaries, lazily:
+-- its bin dir goes on PATH here so startup never loads mason.
+vim.env.PATH = vim.fn.stdpath("data") .. "/mason/bin:" .. vim.env.PATH
 
 local servers = {
-  marksman = { cmd = { "marksman", "server" }, filetypes = { "markdown", "vimwiki" }, root_markers = { ".marksman.toml" } },
-  yamlls = {
+  marksman = { mason = "marksman", cmd = { "marksman", "server" }, filetypes = { "markdown", "vimwiki" }, root_markers = { ".marksman.toml" } },
+  yamlls = { mason = "yaml-language-server",
     cmd = { "yaml-language-server", "--stdio" },
     filetypes = { "yaml", "yaml.docker-compose", "argocd-application", "argocd-applicationset" },
     settings = { yaml = { keyOrdering = false, schemaStore = { enable = true, url = "https://www.schemastore.org/api/json/catalog.json" }, schemas = {} } },
   },
-  gopls = {
+  gopls = { mason = "gopls",
     cmd = { "gopls" },
     filetypes = { "go", "gomod", "gowork", "gotmpl" },
     root_markers = { "go.work", "go.mod" },
     settings = { gopls = { gofumpt = true, staticcheck = true, usePlaceholders = true, hints = { parameterNames = true, assignVariableTypes = true } } },
   },
-  pyright = { cmd = { "pyright-langserver", "--stdio" }, filetypes = { "python" }, root_markers = { "pyproject.toml", "setup.py", "requirements.txt" } },
-  vtsls = { cmd = { "vtsls", "--stdio" }, filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" }, root_markers = { "tsconfig.json", "package.json" } },
-  bashls = { cmd = { "bash-language-server", "start" }, filetypes = { "sh", "bash" } },
-  lua_ls = {
+  pyright = { mason = "pyright", cmd = { "pyright-langserver", "--stdio" }, filetypes = { "python" }, root_markers = { "pyproject.toml", "setup.py", "requirements.txt" } },
+  vtsls = { mason = "vtsls", cmd = { "vtsls", "--stdio" }, filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" }, root_markers = { "tsconfig.json", "package.json" } },
+  bashls = { mason = "bash-language-server", cmd = { "bash-language-server", "start" }, filetypes = { "sh", "bash" } },
+  lua_ls = { mason = "lua-language-server",
     cmd = { "lua-language-server" },
     filetypes = { "lua" },
     root_markers = { ".luarc.json", "stylua.toml" },
     settings = { Lua = { runtime = { version = "LuaJIT" }, workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME } } } },
   },
-  jsonls = { cmd = { "vscode-json-language-server", "--stdio" }, filetypes = { "json", "jsonc" } },
-  helm_ls = { cmd = { "helm_ls", "serve" }, filetypes = { "helm" }, root_markers = { "Chart.yaml" } },
-  dockerls = { cmd = { "docker-langserver", "--stdio" }, filetypes = { "dockerfile" } },
+  jsonls = { mason = "json-lsp", cmd = { "vscode-json-language-server", "--stdio" }, filetypes = { "json", "jsonc" } },
+  helm_ls = { mason = "helm-ls", cmd = { "helm_ls", "serve" }, filetypes = { "helm" }, root_markers = { "Chart.yaml" } },
+  dockerls = { mason = "dockerfile-language-server", cmd = { "docker-langserver", "--stdio" }, filetypes = { "dockerfile" } },
 }
 
 vim.lsp.config("*", { root_markers = { ".git" } })
@@ -35,6 +35,39 @@ for name, cfg in pairs(servers) do
   vim.lsp.config(name, cfg)
 end
 vim.lsp.enable(vim.tbl_keys(servers))
+
+local M = { servers = servers }
+
+-- mason packages whose server binary is not on PATH
+function M.missing()
+  local out = {}
+  for _, cfg in pairs(servers) do
+    if vim.fn.executable(cfg.cmd[1]) == 0 then out[#out + 1] = cfg.mason end
+  end
+  return out
+end
+
+function M.install(pkgs)
+  require("core.pack").load(require("core.pack").specs["mason.nvim"])
+  local reg = require("mason-registry")
+  reg.refresh(function()
+    for _, name in ipairs(pkgs) do
+      reg.get_package(name):install({}, vim.schedule_wrap(function(ok, err)
+        if ok then vim.notify("mason: installed " .. name)
+        else vim.notify("mason: " .. name .. " failed: " .. tostring(err), vim.log.levels.ERROR) end
+      end))
+    end
+  end)
+end
+
+-- after startup, install whatever server is missing in the background
+vim.schedule(function()
+  local m = M.missing()
+  if #m > 0 then
+    vim.notify("mason: installing " .. table.concat(m, ", "))
+    M.install(m)
+  end
+end)
 
 -- argocd: point yamlls at the CRD schema for this buffer
 local ARGO = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/argoproj.io/"
@@ -73,3 +106,5 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end
   end,
 })
+
+return M

@@ -27,6 +27,13 @@ end })
 vim.api.nvim_create_user_command("PackList", function() vim.pack.update(nil, { offline = true }) end,
   { desc = "List plugins" })
 
+-- LSP server installer, loaded by :Mason* or when feat.lsp finds a missing server
+lazy({
+  src = "https://github.com/mason-org/mason.nvim",
+  cmd = { "Mason", "MasonInstall", "MasonUninstall", "MasonUpdate", "MasonLog" },
+  config = function() require("mason").setup({ PATH = "skip" }) end,
+})
+
 -- git
 lazy({
   src = "https://github.com/tpope/vim-fugitive",

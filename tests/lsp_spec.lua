@@ -61,4 +61,46 @@ test("argocd application gets schema on yamlls", function()
   eq(schemas[url], vim.api.nvim_buf_get_name(0))
 end)
 
+test("mason: lazy, :Mason cmd, every server has a mason package", function()
+  local lsp = require("feat.lsp")
+  eq(vim.fn.exists(":Mason"), 2, ":Mason")
+  for _, s in ipairs(SERVERS) do assert(lsp.servers[s].mason, s .. " mason package") end
+end)
+
+test("mason: missing() lists only servers whose binary is not on PATH", function()
+  local lsp, dir, path = require("feat.lsp"), vim.fn.tempname(), vim.env.PATH
+  vim.fn.mkdir(dir, "p")
+  vim.fn.writefile({ "#!/bin/sh" }, dir .. "/marksman")
+  vim.fn.setfperm(dir .. "/marksman", "rwx------")
+  vim.env.PATH = dir
+  local ok, m = pcall(lsp.missing)
+  vim.env.PATH = path
+  assert(ok, m)
+  table.sort(m)
+  eq(#m, #SERVERS - 1, vim.inspect(m))
+  assert(not vim.tbl_contains(m, "marksman") and vim.tbl_contains(m, "lua-language-server"), vim.inspect(m))
+end)
+
+test("mason: install() refreshes registry then installs each package", function()
+  local lsp, got, notes = require("feat.lsp"), {}, {}
+  local pack = require("core.pack")
+  pack.load(pack.specs["mason.nvim"]) -- real setup first, then stub the registry it hands out
+  local orig_reg, orig_notify = package.loaded["mason-registry"], vim.notify
+  package.loaded["mason-registry"] = {
+    refresh = function(cb) cb() end,
+    get_package = function(n)
+      return { name = n, install = function(self, _, cb) got[#got + 1] = self.name cb(n ~= "gopls", "boom") end }
+    end,
+  }
+  vim.notify = function(m, l) notes[#notes + 1] = { m, l } end
+  local ok, err = pcall(lsp.install, { "marksman", "gopls" })
+  H.wait(500, function() return #notes >= 2 end)
+  package.loaded["mason-registry"], vim.notify = orig_reg, orig_notify
+  assert(ok, err)
+  eq(got, { "marksman", "gopls" })
+  local errs = vim.tbl_filter(function(n) return n[2] == vim.log.levels.ERROR end, notes)
+  eq(#errs, 1, vim.inspect(notes))
+  assert(errs[1][1]:find("gopls"), errs[1][1])
+end)
+
 H.done()
