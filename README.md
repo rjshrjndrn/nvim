@@ -23,6 +23,7 @@ init.lua
 | `<leader>/` / `<leader>sw` | live grep / grep word to quickfix |
 | `<leader>sk` | search keymaps (fuzzy by key or desc, <CR> runs it) |
 | `<leader>e` | file explorer sidebar on the current file (netrw, toggle) |
+| `yow` / `yoh` | toggle wrap / hlsearch |
 | `<C-t>` `<A-.>` | toggle float terminal |
 | `<A-]>` | terminal normal mode (any terminal, incl. pi) |
 | `<leader>gg` / `<leader>gl` | lazygit / lazygit log |

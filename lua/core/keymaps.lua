@@ -69,6 +69,10 @@ map("n", "<leader>e", function()
   if real then vim.fn.search("\\V\\^" .. vim.fs.basename(file):gsub("\\", "\\\\") .. "\\[*@]\\?\\$", "cw") end
 end, { desc = "Explorer" })
 
+-- unimpaired-style toggles
+map("n", "yow", "<cmd>setlocal wrap! wrap?<CR>", { desc = "Toggle wrap" })
+map("n", "yoh", "<cmd>set hlsearch! hlsearch?<CR>", { desc = "Toggle hlsearch" })
+
 -- quickfix
 map("n", "]q", "<cmd>cnext<CR>", { desc = "Next quickfix" })
 map("n", "[q", "<cmd>cprev<CR>", { desc = "Prev quickfix" })

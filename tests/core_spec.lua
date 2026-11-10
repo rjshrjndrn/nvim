@@ -167,4 +167,14 @@ test("age commands available", function()
   assert(map("n", "<leader>ad"), "decrypt")
 end)
 
+test("yow / yoh toggle wrap and hlsearch", function()
+  for _, k in ipairs({ { "yow", "wrap" }, { "yoh", "hlsearch" } }) do
+    local before = vim.o[k[2]]
+    H.feed(k[1])
+    eq(vim.o[k[2]], not before, k[1] .. " flips " .. k[2])
+    H.feed(k[1])
+    eq(vim.o[k[2]], before, k[1] .. " flips back")
+  end
+end)
+
 H.done()
