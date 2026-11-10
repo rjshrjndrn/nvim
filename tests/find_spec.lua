@@ -1,0 +1,66 @@
+local H = dofile("tests/helper.lua")
+local test, eq, map = H.test, H.eq, H.map
+local find = require("feat.find")
+
+local root = vim.fn.tempname()
+vim.fn.mkdir(root .. "/src/deep", "p")
+vim.fn.mkdir(root .. "/.git", "p")
+vim.fn.mkdir(root .. "/node_modules/x", "p")
+vim.fn.writefile({ "needle here" }, root .. "/src/deep/alpha.lua")
+vim.fn.writefile({ "nothing" }, root .. "/src/beta.go")
+vim.fn.writefile({ "needle" }, root .. "/node_modules/x/ignored.js")
+vim.fn.writefile({ "node_modules/" }, root .. "/.gitignore")
+vim.cmd.cd(root)
+
+test("cmdline autocompletion wired", function()
+  eq(vim.o.findfunc, "v:lua.require'feat.find'.files")
+  eq(vim.o.wildmode, "noselect:lastused,full")
+  assert(vim.o.wildoptions:find("pum"), vim.o.wildoptions)
+  assert(#vim.api.nvim_get_autocmds({ event = "CmdlineChanged", group = "find" }) > 0, "wildtrigger autocmd")
+end)
+
+test("files: rg list, respects .gitignore, fuzzy match", function()
+  local all = find.files("", false)
+  table.sort(all)
+  eq(all, { ".gitignore", "src/beta.go", "src/deep/alpha.lua" })
+  eq(find.files("alp", false)[1], "src/deep/alpha.lua")
+end)
+
+test(":find with fuzzy arg opens first match on <CR>", function()
+  H.feed(":find dalph<CR>")
+  eq(vim.fn.expand("%:."), "src/deep/alpha.lua")
+end)
+
+test("grep: rg results as qf-style lines, needs 2+ chars", function()
+  eq(find.grep("n"), {})
+  local r = find.grep("needle")
+  eq(#r, 1)
+  assert(r[1]:find("^src/deep/alpha.lua:1:1:needle here"), r[1])
+end)
+
+test(":Grep file:l:c:text (picked) jumps there", function()
+  vim.cmd("enew")
+  vim.cmd("Grep src/deep/alpha.lua:1:8:needle here")
+  eq(vim.fn.expand("%:."), "src/deep/alpha.lua")
+  eq(vim.api.nvim_win_get_cursor(0), { 1, 7 })
+end)
+
+test(":Grep pattern (nothing picked) jumps to first + fills quickfix", function()
+  vim.cmd("enew")
+  vim.cmd("Grep needle")
+  eq(vim.fn.expand("%:."), "src/deep/alpha.lua")
+  eq(#vim.fn.getqflist(), 1)
+end)
+
+test("keymaps", function()
+  for _, k in ipairs({ "<leader><leader>", "<leader>ff", "<leader>fr", "<leader>fb", "<leader>/", "<leader>sw" }) do
+    assert(map("n", k), k)
+  end
+end)
+
+test("recent: oldfiles that exist, cwd first", function()
+  local r = find.recent("", false)
+  assert(vim.tbl_contains(r, "src/deep/alpha.lua"), vim.inspect(r))
+end)
+
+H.done()
