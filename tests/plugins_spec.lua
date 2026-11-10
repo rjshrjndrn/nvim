@@ -112,14 +112,60 @@ test("pi: load replaces stubs with pi's own maps", function()
   assert(src:find("pi.nvim"), "map still a stub: " .. src)
 end)
 
-test(":PackUpdate / :PackList wrap vim.pack.update", function()
-  local orig, calls = vim.pack.update, {}
-  vim.pack.update = function(names, opts) calls[#calls + 1] = { names, opts } end
-  vim.cmd("PackUpdate")
-  vim.cmd("PackUpdate blink.cmp vimwiki")
-  vim.cmd("PackList")
-  vim.pack.update = orig
-  eq(calls, { { nil, nil }, { { "blink.cmp", "vimwiki" }, nil }, { nil, { offline = true } } })
+-- run :PackUpdate with vim.system/vim.pack.update/vim.notify stubbed; returns recorded calls
+local function pack_update(cmd)
+  local orig = { sys = vim.system, upd = vim.pack.update, notify = vim.notify }
+  local r = { sys = {}, upd = {}, notes = {} }
+  vim.system = function(c, o, cb) r.sys[#r.sys + 1] = { cmd = c, cwd = o.cwd, cb = cb } return {} end
+  vim.pack.update = function(names, opts) r.upd[#r.upd + 1] = { names, opts } end
+  vim.notify = function(m, l) r.notes[#r.notes + 1] = { m, l } end
+  r.restore = function() vim.system, vim.pack.update, vim.notify = orig.sys, orig.upd, orig.notify end
+  local ok, err = pcall(vim.cmd, cmd)
+  if not ok then r.restore() error(err) end
+  return r
+end
+
+test(":PackUpdate fetches in background, review tab opens after last fetch", function()
+  local r = pack_update("PackUpdate")
+  local ok, err = pcall(function()
+    eq(#r.sys, #vim.pack.get(nil, { info = false }), "one fetch per plugin")
+    for _, s in ipairs(r.sys) do
+      assert(vim.tbl_contains(s.cmd, "fetch") and vim.tbl_contains(s.cmd, "--tags"), vim.inspect(s.cmd))
+      assert(vim.uv.fs_stat(s.cwd .. "/.git"), "cwd is plugin repo: " .. tostring(s.cwd))
+    end
+    eq(r.upd, {}, "returns before fetches finish")
+    for i = 1, #r.sys - 1 do r.sys[i].cb({ code = 0, stdout = "", stderr = "" }) end
+    vim.wait(50)
+    eq(r.upd, {}, "waits for the last fetch")
+    r.sys[#r.sys].cb({ code = 0, stdout = "", stderr = "" })
+    vim.wait(200, function() return #r.upd > 0 end)
+    eq(r.upd, { { nil, { offline = true } } })
+  end)
+  r.restore()
+  assert(ok, err)
+end)
+
+test(":PackUpdate names: fetches only those, a failed fetch warns and still opens review", function()
+  local r = pack_update("PackUpdate blink.cmp vimwiki")
+  local ok, err = pcall(function()
+    eq(#r.sys, 2)
+    r.sys[1].cb({ code = 128, stdout = "", stderr = "fatal: boom" })
+    r.sys[2].cb({ code = 0, stdout = "", stderr = "" })
+    vim.wait(200, function() return #r.upd > 0 end)
+    eq(r.upd, { { { "blink.cmp", "vimwiki" }, { offline = true } } })
+    local warn = vim.tbl_filter(function(n) return n[2] == vim.log.levels.WARN end, r.notes)
+    eq(#warn, 1, vim.inspect(r.notes))
+    assert(warn[1][1]:find("blink.cmp") and warn[1][1]:find("fatal: boom"), warn[1][1])
+  end)
+  r.restore()
+  assert(ok, err)
+end)
+
+test(":PackList opens review offline, names complete", function()
+  local r = pack_update("PackList")
+  r.restore()
+  eq(#r.sys, 0)
+  eq(r.upd, { { nil, { offline = true } } })
   eq(vim.fn.getcompletion("PackUpdate bl", "cmdline"), { "blink.cmp" }, "completes plugin names")
 end)
 

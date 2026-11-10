@@ -1,4 +1,4 @@
-export NVIM_APPNAME := nvim-revamped
+export NVIM_APPNAME := nvim
 SPECS ?= $(wildcard tests/*_spec.lua)
 RUN = lua local ok, e = pcall(dofile, vim.env.SPEC) if not ok then io.stdout:write("FAIL " .. tostring(e) .. "\n") vim.cmd("cq!") end
 

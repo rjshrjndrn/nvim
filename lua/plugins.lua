@@ -1,8 +1,25 @@
 local lazy = require("core.pack").lazy
 
 -- :PackUpdate [names] -> review tab, :write applies, :quit cancels. :PackList same tab, no fetch.
+-- vim.pack.update() blocks the editor while fetching, so fetch here in the background
+-- (same git args as vim.pack) and open the review offline once every fetch is done.
 vim.api.nvim_create_user_command("PackUpdate", function(a)
-  vim.pack.update(#a.fargs > 0 and a.fargs or nil)
+  local names = #a.fargs > 0 and a.fargs or nil
+  local plugs, errs = vim.pack.get(names, { info = false }), {}
+  local left = #plugs
+  local env = vim.fn.environ()
+  env.GIT_DIR, env.GIT_WORK_TREE = nil, nil
+  vim.notify(("Fetching %d plugins..."):format(left))
+  for _, p in ipairs(plugs) do
+    vim.system({ "git", "-c", "gc.auto=0", "fetch", "--quiet", "--tags", "--force", "--recurse-submodules=yes", "origin" },
+      { cwd = p.path, text = true, env = env, clear_env = true }, vim.schedule_wrap(function(r)
+        if r.code ~= 0 then errs[#errs + 1] = p.spec.name .. ": " .. vim.trim(r.stderr or "") end
+        left = left - 1
+        if left > 0 then return end
+        if #errs > 0 then vim.notify("Fetch failed:\n" .. table.concat(errs, "\n"), vim.log.levels.WARN) end
+        vim.pack.update(names, { offline = true })
+      end))
+  end
 end, { nargs = "*", desc = "Update plugins", complete = function(lead)
   return vim.tbl_filter(function(n) return vim.startswith(n, lead) end,
     vim.tbl_map(function(p) return p.spec.name end, vim.pack.get()))

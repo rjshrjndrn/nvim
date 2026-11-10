@@ -1,4 +1,4 @@
--- Tiny test harness. Specs run inside a full `NVIM_APPNAME=nvim-revamped` session.
+-- Tiny test harness. Specs run inside a full `NVIM_APPNAME=nvim` session.
 local H = { fails = 0, n = 0 }
 
 -- SPEC_OUT: TUI runs (tests/tui.sh) write to a file since stdout is the terminal
