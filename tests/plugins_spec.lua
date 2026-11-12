@@ -12,7 +12,7 @@ end)
 test("plugins installed by vim.pack", function()
   local names = vim.tbl_map(function(p) return p.spec.name end, vim.pack.get())
   table.sort(names)
-  eq(names, { "blink.cmp", "friendly-snippets", "gitsigns.nvim", "markdown-preview.nvim", "mason.nvim", "mini.clue", "vim-fugitive", "vimwiki" })
+  eq(names, { "blink.cmp", "friendly-snippets", "gitsigns.nvim", "markdown-preview.nvim", "mason.nvim", "mini.clue", "vim-fugitive", "vim-symlink", "vimwiki" })
 end)
 
 test("lazy stubs: keys + cmds", function()

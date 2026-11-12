@@ -34,6 +34,10 @@ lazy({
   config = function() require("mason").setup({ PATH = "skip" }) end,
 })
 
+-- open symlinks (stowed dotfiles) as their real path so fugitive/gitsigns see the repo.
+-- BufReadPre load: its BufReadPost hook is in place before the same read finishes.
+lazy({ src = "https://github.com/aymericbeaumet/vim-symlink", event = "BufReadPre" })
+
 -- git
 lazy({
   src = "https://github.com/tpope/vim-fugitive",
