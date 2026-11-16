@@ -105,4 +105,18 @@ test("transparent survives :colorscheme", function()
   eq(vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg, nil)
 end)
 
+test("message popup sits top-right, not over the bottom of terminals", function()
+  for i = 1, 3 do vim.notify("popup msg " .. i) end
+  vim.cmd.redraw()
+  local win = ui2.wins.msg
+  local cfg = vim.api.nvim_win_get_config(win)
+  eq(cfg.hide, false, "visible")
+  local pos = vim.api.nvim_win_get_position(win)
+  local w = vim.api.nvim_win_get_width(win)
+  local bw = cfg.border and 2 or 0
+  eq(pos[1], 0, "top row")
+  eq(pos[2] + w + bw, vim.o.columns, "flush right")
+  eq(vim.api.nvim_win_get_height(win), 3, "all lines shown")
+end)
+
 H.done()
