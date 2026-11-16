@@ -47,15 +47,21 @@ end
 
 -- ui2 looks handlers up per event (M.cmd[event]), so wrapping cmdline_show takes effect.
 -- firstc dropped: the frame title already says Search/Cmdline/...
--- cmdheight forced back to 0: ui2 sets it to 1 to reserve a bottom row we no longer use.
+-- cmdheight kept at 0: ui2 sets it to 1 on cmdline open, which resizes every window
+-- and sends SIGWINCH to terminals (pi redraws its footer one row up). Skip that write.
+-- shortcut: matches ui2's only vim._with({noautocmd, o={splitkeep}}) call in 0.12; tests/cmdline_spec guards it.
 -- shortcut: dropping firstc also drops ui2's vimscript highlight of ':' lines (it keys on a leading ':').
 if ui2.cmd and not ui2.cmd._float_wrapped then
   local show = ui2.cmd.cmdline_show
   ui2.cmd.cmdline_show = function(content, pos, _, ...)
-    show(content, pos, "", ...)
-    if vim.o.cmdheight ~= 0 then
-      vim._with({ noautocmd = true, o = { splitkeep = "screen" } }, function() vim.o.cmdheight = 0 end)
+    local with = vim._with
+    vim._with = function(ctx, f)
+      if ctx.noautocmd and ctx.o and ctx.o.splitkeep and not ctx.win then return end
+      return with(ctx, f)
     end
+    local ok, err = pcall(show, content, pos, "", ...)
+    vim._with = with
+    if not ok then error(err) end
   end
   ui2.cmd._float_wrapped = true
 end

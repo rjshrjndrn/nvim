@@ -105,6 +105,29 @@ test("transparent survives :colorscheme", function()
   eq(vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg, nil)
 end)
 
+test(":w from another window does not resize a terminal split (pi footer shift)", function()
+  local log, script, file = vim.fn.tempname(), vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.writefile({ "#!/bin/bash", ("trap 'echo W >> %s' WINCH"):format(log), "echo ready", "while :; do sleep 0.05; done" }, script)
+  vim.fn.setfperm(script, "rwx------")
+  vim.cmd.edit(file)
+  vim.cmd("vsplit | wincmd l | terminal " .. script)
+  local term = vim.api.nvim_get_current_buf()
+  H.wait(3000, function() return vim.api.nvim_buf_get_lines(term, 0, 1, false)[1] == "ready" end)
+  vim.cmd("stopinsert | wincmd h")
+  vim.wait(300)
+  vim.fn.writefile({}, log) -- drop resizes from opening the split
+  for _ = 1, 2 do
+    H.feed(":w<CR>")
+    vim.cmd.redraw()
+    vim.wait(300)
+  end
+  local n = #vim.fn.readfile(log)
+  vim.cmd("only!")
+  vim.api.nvim_buf_delete(term, { force = true })
+  eq(n, 0, "SIGWINCH sent to terminal")
+  eq(vim.o.cmdheight, 0)
+end)
+
 test("message popup sits top-right, not over the bottom of terminals", function()
   for i = 1, 3 do vim.notify("popup msg " .. i) end
   vim.cmd.redraw()
@@ -116,7 +139,7 @@ test("message popup sits top-right, not over the bottom of terminals", function(
   local bw = cfg.border and 2 or 0
   eq(pos[1], 0, "top row")
   eq(pos[2] + w + bw, vim.o.columns, "flush right")
-  eq(vim.api.nvim_win_get_height(win), 3, "all lines shown")
+  eq(vim.api.nvim_win_get_height(win), vim.api.nvim_buf_line_count(ui2.bufs.msg), "all lines shown")
 end)
 
 H.done()
