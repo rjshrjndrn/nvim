@@ -69,4 +69,16 @@ test("render is fast (<50us)", function()
   assert(us < 50, us)
 end)
 
+test("statusline shows the macro being recorded", function()
+  local seen
+  local id = vim.api.nvim_create_autocmd("RecordingEnter", { callback = function() seen = render() end })
+  H.feed("qk")
+  local during = render()
+  H.feed("q")
+  vim.api.nvim_del_autocmd(id)
+  assert(seen and seen:find("@k", 1, true), "on RecordingEnter: " .. tostring(seen))
+  assert(during:find("@k", 1, true), "while recording: " .. during)
+  assert(not render():find("@k", 1, true), "after q: " .. render())
+end)
+
 H.done()

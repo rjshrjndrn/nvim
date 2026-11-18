@@ -8,12 +8,13 @@ local modes = {
 }
 
 local progress = {} -- client_id -> "title 40%"
+local rec -- register being recorded; cmdheight=0 hides nvim's own "recording @k"
 
 local function hl()
   local get = function(n) return vim.api.nvim_get_hl(0, { name = n, link = false }) end
   local bg = get("StatusLine").bg
   local chip_fg = bg or get("Pmenu").bg -- transparent StatusLine: mode chip text still needs a dark fg
-  for name, from in pairs({ StlNormal = "Function", StlInsert = "String", StlVisual = "Statement", StlCommand = "Constant", StlReplace = "DiagnosticError" }) do
+  for name, from in pairs({ StlNormal = "Function", StlInsert = "String", StlVisual = "Statement", StlCommand = "Constant", StlReplace = "DiagnosticError", StlRec = "DiagnosticWarn" }) do
     vim.api.nvim_set_hl(0, name, { fg = chip_fg, bg = get(from).fg, bold = true })
   end
   vim.api.nvim_set_hl(0, "StlDim", { fg = get("Comment").fg, bg = bg })
@@ -22,6 +23,7 @@ end
 function M.render()
   local m = modes[vim.api.nvim_get_mode().mode:sub(1, 1)] or modes.n
   local parts = { "%#" .. m[2] .. "# " .. m[1] .. " %*" }
+  if rec then parts[#parts + 1] = "%#StlRec# REC @" .. rec .. " %*" end
   local branch = vim.b.git_branch
   if branch then parts[#parts + 1] = "%#StlDim# " .. branch .. "%*" end
   parts[#parts + 1] = " %<%f %m%r"
@@ -38,6 +40,14 @@ vim.o.statusline = "%!v:lua.require'feat.statusline'.render()"
 
 local g = vim.api.nvim_create_augroup("statusline", { clear = true })
 vim.api.nvim_create_autocmd("ColorScheme", { group = g, callback = hl })
+-- reg_recording() is still set during RecordingLeave, so track it from the event
+vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
+  group = g,
+  callback = function(a)
+    rec = a.event == "RecordingEnter" and vim.fn.reg_recording() or nil
+    vim.cmd.redrawstatus()
+  end,
+})
 hl()
 
 vim.api.nvim_create_autocmd("LspProgress", {
