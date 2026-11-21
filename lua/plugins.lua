@@ -96,6 +96,17 @@ lazy({
   config = function() vim.cmd("doautocmd <nomodeline> mkdp_init BufEnter") end,
 })
 
+-- in-buffer markdown rendering (tables, headings, code blocks). vimwiki needs its ft listed
+-- and the markdown parser registered for it (done in the vimwiki spec)
+local md_fts = { "markdown", "norg", "rmd", "org", "codecompanion", "vimwiki" }
+lazy({
+  src = "https://github.com/MeanderingProgrammer/render-markdown.nvim",
+  event = "FileType",
+  pattern = md_fts,
+  keys = { { "<leader>um", "<cmd>RenderMarkdown toggle<CR>", desc = "Toggle markdown render" } },
+  config = function() require("render-markdown").setup({ file_types = md_fts }) end,
+})
+
 -- completion: blink (fuzzy, docs window, signature help). Snippets: snippets/ in this config +
 -- friendly-snippets fork, expanded with vim.snippet. Preset keys: <C-y> accept, <Tab>/<S-Tab>
 -- snippet jump, else fall back to the buffer's own map (vimwiki table cells).

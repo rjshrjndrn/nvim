@@ -12,7 +12,7 @@ end)
 test("plugins installed by vim.pack", function()
   local names = vim.tbl_map(function(p) return p.spec.name end, vim.pack.get())
   table.sort(names)
-  eq(names, { "blink.cmp", "friendly-snippets", "gitsigns.nvim", "markdown-preview.nvim", "mason.nvim", "mini.clue", "vim-fugitive", "vim-symlink", "vimwiki" })
+  eq(names, { "blink.cmp", "friendly-snippets", "gitsigns.nvim", "markdown-preview.nvim", "mason.nvim", "mini.clue", "render-markdown.nvim", "vim-fugitive", "vim-symlink", "vimwiki" })
 end)
 
 test("lazy stubs: keys + cmds", function()
@@ -167,6 +167,28 @@ test(":PackList opens review offline, names complete", function()
   eq(#r.sys, 0)
   eq(r.upd, { { nil, { offline = true } } })
   eq(vim.fn.getcompletion("PackUpdate bl", "cmdline"), { "blink.cmp" }, "completes plugin names")
+end)
+
+test("render-markdown: lazy on markdown filetypes, draws tables in .md (vimwiki), <leader>um toggles", function()
+  -- lazy at startup: covered by "nothing loaded at startup"
+  eq(map("n", "<leader>um").desc, "Toggle markdown render")
+  local ns
+  local function marks()
+    ns = ns or vim.api.nvim_get_namespaces()["render-markdown.nvim"]
+    return ns and #vim.api.nvim_buf_get_extmarks(0, ns, { 2, 0 }, { 4, -1 }, {}) or 0
+  end
+  local f = vim.fn.tempname() .. ".md"
+  vim.fn.writefile({ "# t", "", "| a | bb |", "|---|---|", "| long cell | x |" }, f)
+  vim.cmd("edit " .. f)
+  eq(vim.bo.filetype, "vimwiki")
+  eq(pack.loaded["render-markdown.nvim"], true)
+  eq(require("render-markdown.state").config.file_types, { "markdown", "norg", "rmd", "org", "codecompanion", "vimwiki" })
+  assert(vim.wait(3000, function() return marks() > 0 end), "no render marks on the table")
+  H.feed("<leader>um")
+  assert(vim.wait(3000, function() return marks() == 0 end), "<leader>um did not turn rendering off")
+  H.feed("<leader>um")
+  assert(vim.wait(3000, function() return marks() > 0 end), "<leader>um did not turn rendering back on")
+  vim.cmd("bwipe!")
 end)
 
 H.done()

@@ -29,6 +29,7 @@ init.lua
 | `<leader>gg` / `<leader>gl` | lazygit / lazygit log |
 | `gs` `gw` `<leader>gc` | fugitive status / write / signed commit |
 | `<leader>ww` `<leader>wi` `<leader>w<leader>w` | wiki index / diary / today |
+| `<leader>um` | toggle markdown render (tables, headings, code blocks) |
 | `<leader>ap` `<leader>pp` `<leader>pe` `<leader>pc` | pi ask / toggle / expand / commit msg |
 | `gd` `gI` `gy` `grr` `K` | LSP goto (0.12 defaults + LazyVim aliases) |
 | `<leader>ca` `<leader>cr` `<leader>ss` | code action / rename / symbols (also `gra` `grn` `gO`) |
