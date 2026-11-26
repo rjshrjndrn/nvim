@@ -1,8 +1,33 @@
--- vimwiki folds: <details> blocks only, <summary> shown as fold text.
+-- vimwiki folds: <details> blocks (<summary> as fold text) and runs of done tasks.
 vim.api.nvim_set_hl(0, "VimwikiFoldSummary", { italic = true, bold = true, fg = "#c0caf5" })
 vim.api.nvim_set_hl(0, "VimwikiFoldInfo", { fg = "#565f89", italic = true })
 
 local cache = {} -- buf -> { tick, levels }
+
+-- "- [x] ", "* [X] ", "1. [x] " -> indent
+local function done_indent(l)
+  return l:match("^(%s*)[-*+] %[[xX]%]") or l:match("^(%s*)%d+[.)] %[[xX]%]")
+end
+
+-- done task at line i plus its children, notes and following done siblings (blank lines
+-- between them too). Stops at a </details> it did not open so ranges never cross.
+local function done_run(lines, i, n)
+  local last, depth = i, 0
+  for j = i + 1, #lines do
+    local l = lines[j]
+    if l:match("^%s*$") then goto continue end
+    if l:match("^%s*</details>") then
+      if depth == 0 then break end
+      depth = depth - 1
+    elseif l:match("^%s*<details[%s>]") then
+      depth = depth + 1
+    end
+    local ind = #l:match("^(%s*)")
+    if ind > n or (ind == n and done_indent(l)) then last = j else break end
+    ::continue::
+  end
+  return last
+end
 
 -- one line scan, no treesitter: a markdown re-parse costs ~20ms per keystroke on a 60KB page.
 -- Only <details> folds: heading/list folds overlapped <details> ranges and cut them short.
@@ -14,6 +39,17 @@ local function compute(buf)
       stack[#stack + 1] = i
     elseif l:match("^%s*</details>") and #stack > 0 then
       ranges[#ranges + 1] = { table.remove(stack), i }
+    end
+  end
+  local i = 1
+  while i <= #lines do
+    local ind = done_indent(lines[i])
+    if ind then
+      local last = done_run(lines, i, #ind)
+      if last > i then ranges[#ranges + 1] = { i, last } end -- one line folds save nothing
+      i = last + 1
+    else
+      i = i + 1
     end
   end
 
@@ -45,6 +81,15 @@ function _G.VimwikiFoldText()
   local fs, fe = vim.v.foldstart, vim.v.foldend
   local line = vim.fn.getline(fs)
   local info = { "  > " .. (fe - fs + 1) .. " lines ", "VimwikiFoldInfo" }
+  local ind = done_indent(line)
+  if ind then
+    local n = 0
+    for i = fs, fe do
+      local d = done_indent(vim.fn.getline(i))
+      if d and #d == #ind then n = n + 1 end
+    end
+    return { { ind .. "✓ " .. n .. " done", "VimwikiFoldInfo" }, info }
+  end
   if line:match("<details") then
     local indent = line:match("^(%s*)") or ""
     for i = fs + 1, math.min(fs + 3, fe) do
@@ -68,6 +113,14 @@ end
 local g = vim.api.nvim_create_augroup("wikifold", { clear = true })
 vim.api.nvim_create_autocmd("FileType", { group = g, pattern = "vimwiki", callback = function(a) apply(a.buf) end })
 vim.api.nvim_create_autocmd("BufWipeout", { group = g, callback = function(a) cache[a.buf] = nil end })
+-- foldlevelstart=99 reopens every fold each time a buffer is shown again; FileType only fires
+-- on first load
+vim.api.nvim_create_autocmd("BufWinEnter", {
+  group = g,
+  callback = function(a)
+    if vim.bo[a.buf].filetype == "vimwiki" then vim.wo.foldlevel = 0 end
+  end,
+})
 -- buffers that already have the filetype: the one that triggered the lazy load, or all of
 -- them on :Reload (core/options resets foldexpr). Open windows keep their fold state.
 for _, b in ipairs(vim.api.nvim_list_bufs()) do
