@@ -58,7 +58,7 @@ test("keymaps", function()
   end
 end)
 
-test("recent: oldfiles that exist, cwd first", function()
+test("recent: oldfiles that exist, cwd files shown relative", function()
   local r = find.recent("", false)
   assert(vim.tbl_contains(r, "src/deep/alpha.lua"), vim.inspect(r))
 end)
@@ -85,6 +85,26 @@ test("recent: unreadable shada falls back to v:oldfiles", function()
   local r = find.recent("", false)
   find.shada = nil
   assert(vim.tbl_contains(r, "src/deep/alpha.lua"), vim.inspect(r))
+end)
+
+test("recent: newest first across all dirs, cwd files not pulled ahead", function()
+  local shada = vim.fn.tempname() .. ".shada"
+  local other = vim.fn.tempname() .. "-newer.txt"
+  vim.fn.writefile({ "x" }, other)
+  local function open(f)
+    vim.fn.system({ "nvim", "--headless", "--clean", "--cmd", "set shada='100", "-i", shada, f, "-c", "q" })
+  end
+  vim.fn.writefile({ "x" }, root .. "/src/gamma.txt")
+  open(root .. "/src/gamma.txt") -- older, inside cwd, never opened as a buffer here
+  vim.wait(1100) -- shada timestamps are in seconds
+  open(other) -- newer, outside cwd
+  find.shada = shada
+  vim.api.nvim_exec_autocmds("CmdlineEnter", { pattern = ":" })
+  local r = find.recent("", false)
+  find.shada = nil
+  local io_, ic = vim.fn.index(r, vim.fn.fnamemodify(other, ":~")), vim.fn.index(r, "src/gamma.txt")
+  assert(io_ >= 0 and ic >= 0, vim.inspect(r))
+  assert(io_ < ic, "newer outside file should come first: " .. vim.inspect(r))
 end)
 
 H.done()

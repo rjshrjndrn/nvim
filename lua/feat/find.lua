@@ -16,20 +16,27 @@ local function shada_files()
   local s = f:read("*a")
   f:close()
   local ok, files = pcall(function()
-    local up, pos, local_marks, other = vim.mpack.Unpacker(), 1, {}, {}
+    local up, pos, last, order = vim.mpack.Unpacker(), 1, {}, {}
     while pos <= #s do
-      local typ, data, _
+      local typ, ts, data, _
       typ, pos = up(s, pos)
-      _, pos = up(s, pos) -- timestamp
+      ts, pos = up(s, pos)
       _, pos = up(s, pos) -- length
       data, pos = up(s, pos)
-      if type(data) == "table" and type(data.f) == "string" then
-        -- 10 local mark: one per buffer, newest first. 7/8/11 global mark, jump, change
-        if typ == 10 then local_marks[#local_marks + 1] = data.f
-        elseif typ == 7 or typ == 8 or typ == 11 then other[#other + 1] = data.f end
+      -- 7 global mark, 8 jump, 10 local mark, 11 change: all carry the file and when it was used
+      if (typ == 7 or typ == 8 or typ == 10 or typ == 11) and type(data) == "table" and type(data.f) == "string" then
+        if not last[data.f] then order[#order + 1] = data.f end
+        last[data.f] = math.max(last[data.f] or 0, ts)
       end
     end
-    return vim.list_extend(local_marks, other)
+    local rank = {}
+    for i, f in ipairs(order) do rank[f] = i end
+    -- newest first; same second keeps file order
+    table.sort(order, function(a, b)
+      if last[a] ~= last[b] then return last[a] > last[b] end
+      return rank[a] < rank[b]
+    end)
+    return order
   end)
   return ok and files or {}
 end
@@ -40,7 +47,7 @@ function M.files(arg, _)
   return arg == "" and cache or vim.fn.matchfuzzy(cache, arg)
 end
 
---- open buffers (last used first), then oldfiles; cwd files before others
+--- open buffers (last used first), then files from every nvim, newest first; cwd paths relative
 function M.recent(arg, _)
   if not recent_cache then recent_cache = M.recent_all() end
   return arg == "" and recent_cache or vim.fn.matchfuzzy(recent_cache, arg)
@@ -53,14 +60,14 @@ function M.recent_all()
   local files = vim.tbl_map(function(b) return b.name end, bufs)
   vim.list_extend(files, shada_files())
   vim.list_extend(files, vim.v.oldfiles)
-  local seen, here, other = {}, {}, {}
+  local seen, out = {}, {}
   for _, f in ipairs(files) do
     if not seen[f] and f ~= "" and vim.fn.filereadable(f) == 1 then
       seen[f] = true
-      if vim.startswith(f, cwd) then table.insert(here, f:sub(#cwd + 1)) else table.insert(other, vim.fn.fnamemodify(f, ":~")) end
+      out[#out + 1] = vim.startswith(f, cwd) and f:sub(#cwd + 1) or vim.fn.fnamemodify(f, ":~")
     end
   end
-  return vim.list_extend(here, other)
+  return out
 end
 
 --- live grep source: "file:line:col:text"

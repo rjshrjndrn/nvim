@@ -19,7 +19,7 @@ init.lua
 | Key | Action |
 |---|---|
 | `<leader><leader>` `<leader>ff` | find file (fuzzy, live) |
-| `<leader>fr` / `<leader>fb` | recent files / buffers |
+| `<leader>fr` / `<leader>fb` | recent files (all dirs, newest first) / buffers |
 | `<leader>/` / `<leader>sw` | live grep / grep word to quickfix |
 | `<leader>sk` | search keymaps (fuzzy by key or desc, <CR> runs it) |
 | `<leader>e` | file explorer sidebar on the current file (netrw, toggle) |
