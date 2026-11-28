@@ -63,4 +63,28 @@ test("recent: oldfiles that exist, cwd first", function()
   assert(vim.tbl_contains(r, "src/deep/alpha.lua"), vim.inspect(r))
 end)
 
+test("recent: sees files opened in other nvims after this one started", function()
+  local shada = vim.fn.tempname() .. ".shada"
+  local other = vim.fn.tempname() .. "-elsewhere.txt"
+  vim.fn.writefile({ "x" }, other)
+  -- default 'shada' skips /tmp (r/tmp/), where tempname() lives
+  vim.fn.system({ "nvim", "--headless", "--clean", "--cmd", "set shada='100", "-i", shada, other, "-c", "q" })
+  eq(vim.v.shell_error, 0)
+  local reg = vim.fn.getreg("a")
+  find.shada = shada
+  vim.api.nvim_exec_autocmds("CmdlineEnter", { pattern = ":" }) -- drops the per-cmdline cache
+  local r = find.recent("", false)
+  find.shada = nil
+  assert(vim.tbl_contains(r, vim.fn.fnamemodify(other, ":~")), vim.inspect(r))
+  eq(vim.fn.getreg("a"), reg, "registers untouched")
+end)
+
+test("recent: unreadable shada falls back to v:oldfiles", function()
+  find.shada = "/nonexistent/x.shada"
+  vim.api.nvim_exec_autocmds("CmdlineEnter", { pattern = ":" })
+  local r = find.recent("", false)
+  find.shada = nil
+  assert(vim.tbl_contains(r, "src/deep/alpha.lua"), vim.inspect(r))
+end)
+
 H.done()

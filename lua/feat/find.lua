@@ -1,6 +1,38 @@
 -- Native fuzzy picker (see :h fuzzy-file-picker): :find + :Grep + :Recent with live popup.
-local M = {}
-local cache
+local M = { shada = nil } -- shada file to read recent files from (nil = default)
+local cache, recent_cache
+
+-- files with marks in the shada file, most recent first. v:oldfiles is only read at startup,
+-- so a long-running nvim misses files opened in other nvims. :rshada! would clobber
+-- registers and jumps, so decode just the file names.
+local function shada_files()
+  local path = M.shada
+  if not path then
+    local sf = vim.o.shadafile
+    path = sf ~= "" and sf or vim.fn.stdpath("state") .. "/shada/main.shada"
+  end
+  local f = io.open(path, "rb")
+  if not f then return {} end
+  local s = f:read("*a")
+  f:close()
+  local ok, files = pcall(function()
+    local up, pos, local_marks, other = vim.mpack.Unpacker(), 1, {}, {}
+    while pos <= #s do
+      local typ, data, _
+      typ, pos = up(s, pos)
+      _, pos = up(s, pos) -- timestamp
+      _, pos = up(s, pos) -- length
+      data, pos = up(s, pos)
+      if type(data) == "table" and type(data.f) == "string" then
+        -- 10 local mark: one per buffer, newest first. 7/8/11 global mark, jump, change
+        if typ == 10 then local_marks[#local_marks + 1] = data.f
+        elseif typ == 7 or typ == 8 or typ == 11 then other[#other + 1] = data.f end
+      end
+    end
+    return vim.list_extend(local_marks, other)
+  end)
+  return ok and files or {}
+end
 
 --- findfunc: rg file list (respects .gitignore), fuzzy matched
 function M.files(arg, _)
@@ -10,10 +42,16 @@ end
 
 --- open buffers (last used first), then oldfiles; cwd files before others
 function M.recent(arg, _)
+  if not recent_cache then recent_cache = M.recent_all() end
+  return arg == "" and recent_cache or vim.fn.matchfuzzy(recent_cache, arg)
+end
+
+function M.recent_all()
   local cwd = vim.fn.getcwd() .. "/"
   local bufs = vim.fn.getbufinfo({ buflisted = 1 })
   table.sort(bufs, function(a, b) return a.lastused > b.lastused end)
   local files = vim.tbl_map(function(b) return b.name end, bufs)
+  vim.list_extend(files, shada_files())
   vim.list_extend(files, vim.v.oldfiles)
   local seen, here, other = {}, {}, {}
   for _, f in ipairs(files) do
@@ -22,8 +60,7 @@ function M.recent(arg, _)
       if vim.startswith(f, cwd) then table.insert(here, f:sub(#cwd + 1)) else table.insert(other, vim.fn.fnamemodify(f, ":~")) end
     end
   end
-  local all = vim.list_extend(here, other)
-  return arg == "" and all or vim.fn.matchfuzzy(all, arg)
+  return vim.list_extend(here, other)
 end
 
 --- live grep source: "file:line:col:text"
@@ -75,7 +112,7 @@ cmd("Recent", function(a) vim.cmd.edit(vim.fn.fnameescape(a.args)) end,
   { nargs = 1, complete = function(arg) return M.recent(arg) end, desc = "Recent files" })
 
 local g = vim.api.nvim_create_augroup("find", { clear = true })
-vim.api.nvim_create_autocmd("CmdlineEnter", { group = g, pattern = ":", callback = function() cache = nil end })
+vim.api.nvim_create_autocmd("CmdlineEnter", { group = g, pattern = ":", callback = function() cache, recent_cache = nil, nil end })
 vim.api.nvim_create_autocmd("CmdlineChanged", {
   group = g,
   pattern = { ":", "/", "?" },
