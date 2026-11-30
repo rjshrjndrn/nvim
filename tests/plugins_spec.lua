@@ -191,4 +191,32 @@ test("render-markdown: lazy on markdown filetypes, draws tables in .md (vimwiki)
   vim.cmd("bwipe!")
 end)
 
+test("render-markdown: LazyVim look (raw ## headings, no signs, [-] todo icon)", function()
+  local f = vim.fn.tempname() .. ".md"
+  vim.fn.writefile({ "# One", "", "## Two", "", "```lua", "local x = 1", "```", "", "- [-] doing", "" }, f)
+  vim.cmd("edit " .. f)
+  vim.api.nvim_win_set_cursor(0, { 10, 0 }) -- cursor line is shown raw; keep it off the checks
+  local ns
+  local function marks(l)
+    ns = ns or vim.api.nvim_get_namespaces()["render-markdown.nvim"]
+    return ns and vim.api.nvim_buf_get_extmarks(0, ns, { l - 1, 0 }, { l - 1, -1 }, { details = true }) or {}
+  end
+  assert(vim.wait(3000, function() return #marks(3) > 0 end), "heading not rendered")
+  local function texts(l)
+    local out = {}
+    for _, m in ipairs(marks(l)) do
+      local d = m[4]
+      assert(not d.sign_text, "sign on line " .. l .. ": " .. tostring(d.sign_text))
+      for _, c in ipairs(d.virt_text or {}) do out[#out + 1] = c[1] end
+    end
+    return table.concat(out)
+  end
+  for _, l in ipairs({ 1, 3 }) do
+    eq(vim.trim(texts(l)), "", "heading icon on line " .. l)
+  end
+  texts(5) -- code block: no sign
+  assert(texts(9):find("󰥔", 1, true), "[-] not drawn as todo icon: " .. vim.inspect(texts(9)))
+  vim.cmd("bwipe!")
+end)
+
 H.done()

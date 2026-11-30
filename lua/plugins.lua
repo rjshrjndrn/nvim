@@ -104,7 +104,24 @@ lazy({
   event = "FileType",
   pattern = md_fts,
   keys = { { "<leader>um", "<cmd>RenderMarkdown toggle<CR>", desc = "Toggle markdown render" } },
-  config = function() require("render-markdown").setup({ file_types = md_fts }) end,
+  -- LazyVim's markdown extra + the old lua/plugins/render-markdown.lua (tag final-lazyvim)
+  config = function()
+    require("render-markdown").setup({
+      file_types = md_fts,
+      code = { sign = false, width = "block", right_pad = 1 },
+      heading = { sign = false, icons = {} }, -- default icons are boxed digits; keep raw ##
+      checkbox = {
+        enabled = true,
+        render_modes = false,
+        bullet = false,
+        left_pad = 0,
+        right_pad = 1,
+        unchecked = { icon = "󰄱 ", highlight = "RenderMarkdownUnchecked" },
+        checked = { icon = "󰱒 ", highlight = "RenderMarkdownChecked" },
+        custom = { todo = { raw = "[-]", rendered = "󰥔 ", highlight = "RenderMarkdownTodo" } },
+      },
+    })
+  end,
 })
 
 -- completion: blink (fuzzy, docs window, signature help). Snippets: snippets/ in this config +
