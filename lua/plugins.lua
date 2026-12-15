@@ -222,6 +222,6 @@ lazy({
   keys = pi_keys,
   config = function()
     require("pi.backends").register("omp", { bin = "omp" })
-    require("pi").setup({ backend = "omp" })
+    require("pi").setup({})
   end,
 })

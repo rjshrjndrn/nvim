@@ -112,10 +112,6 @@ test("pi: load replaces stubs with pi's own maps", function()
   assert(src:find("pi.nvim"), "map still a stub: " .. src)
 end)
 
-test("pi: launches omp", function()
-  eq(require("pi.config").get_launch_cmd()[1], "omp")
-end)
-
 -- run :PackUpdate with vim.system/vim.pack.update/vim.notify stubbed; returns recorded calls
 local function pack_update(cmd)
   local orig = { sys = vim.system, upd = vim.pack.update, notify = vim.notify }
