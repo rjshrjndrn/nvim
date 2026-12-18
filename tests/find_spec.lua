@@ -53,7 +53,9 @@ test(":Grep pattern (nothing picked) jumps to first + fills quickfix", function(
 end)
 
 test("keymaps", function()
-  for _, k in ipairs({ "<leader><leader>", "<leader>ff", "<leader>fr", "<leader>fb", "<leader>/", "<leader>sw" }) do
+  -- <leader><leader> would make every <leader> key wait timeoutlen for a second <Space>
+  assert(not map("n", "<leader><leader>"), "<leader><leader> must stay unmapped")
+  for _, k in ipairs({ "<leader>ff", "<leader>fr", "<leader>fb", "<leader>/", "<leader>sw" }) do
     assert(map("n", k), k)
   end
 end)

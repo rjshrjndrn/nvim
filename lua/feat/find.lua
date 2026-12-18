@@ -145,7 +145,6 @@ vim.keymap.set("c", "<Up>", function() return vim.fn.wildmenumode() == 1 and "<C
 vim.keymap.set("c", "<Down>", function() return vim.fn.wildmenumode() == 1 and "<C-n>" or "<Down>" end, { expr = true })
 
 local map = function(lhs, rhs, desc) vim.keymap.set("n", lhs, rhs, { desc = desc }) end
-map("<leader><leader>", ":find ", "Find file")
 map("<leader>ff", ":find ", "Find file")
 map("<leader>fr", ":Recent ", "Recent files")
 map("<leader>fb", ":buffer ", "Buffers")
