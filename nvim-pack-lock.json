@@ -11,7 +11,7 @@
       "version": "'patch-1'"
     },
     "gitsigns.nvim": {
-      "rev": "c0862d382a35b7b45757d8d151a6a634c09bf3ce",
+      "rev": "af9d944f1975414b5642cc189fb80af65f04d547",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
     "markdown-preview.nvim": {
@@ -27,7 +27,7 @@
       "src": "https://github.com/nvim-mini/mini.clue"
     },
     "render-markdown.nvim": {
-      "rev": "a67f826164c38c836fc6060f32b275c4c43317a7",
+      "rev": "d0eec75532054052517b493f70d9e804fb40a35c",
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
     },
     "vim-fugitive": {
@@ -35,7 +35,7 @@
       "src": "https://github.com/tpope/vim-fugitive"
     },
     "vim-symlink": {
-      "rev": "53b0389e9286e90bc9288bc8928538da1b8f0cdf",
+      "rev": "5a3dd1b2d561b588fb83ac4792b049f38ff72f6c",
       "src": "https://github.com/aymericbeaumet/vim-symlink"
     },
     "vimwiki": {
