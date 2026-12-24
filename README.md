@@ -24,7 +24,7 @@ init.lua
 | `<leader>sk` | search keymaps (fuzzy by key or desc, <CR> runs it) |
 | `<leader>e` | file explorer sidebar on the current file (netrw, toggle) |
 | `yow` / `yoh` | toggle wrap / hlsearch |
-| `yoa` | toggle autosave for the buffer (on in `~/vimwiki`) |
+| `yoa` `:Autosave` | toggle autosave for the buffer (on in `~/vimwiki`) |
 | `<C-t>` `<A-.>` | toggle float terminal |
 | `<A-]>` | terminal normal mode (any terminal, incl. pi) |
 | `<leader>gg` / `<leader>gl` | lazygit / lazygit log |

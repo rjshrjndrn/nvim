@@ -1,4 +1,4 @@
--- Autosave: on for files under ~/vimwiki, off elsewhere. `yoa` switches it per buffer.
+-- Autosave: on for files under ~/vimwiki, off elsewhere. `yoa` / :Autosave switch it per buffer.
 -- Never saves while you type in insert mode.
 local M = { dir = vim.fn.expand("~/vimwiki") }
 
@@ -6,6 +6,7 @@ function M.is_wiki(path, dir) return path:sub(1, #dir + 1) == dir .. "/" end
 
 -- b:autosave set by yoa wins, else the path decides
 local function enabled(buf)
+  buf = buf == 0 and vim.api.nvim_get_current_buf() or buf
   local v = vim.b[buf].autosave
   if v ~= nil then return v end
   return M.is_wiki(vim.api.nvim_buf_get_name(buf), M.dir)
@@ -32,9 +33,13 @@ vim.api.nvim_create_autocmd({ "InsertLeave", "BufLeave", "FocusLost" }, {
   callback = function(ev) save(ev.buf) end,
 })
 
-vim.keymap.set("n", "yoa", function()
+local function toggle()
   vim.b.autosave = not enabled(0)
   vim.notify("autosave " .. (vim.b.autosave and "on" or "off"))
-end, { desc = "Toggle autosave (buffer)" })
+  vim.cmd.redrawstatus()
+end
+vim.keymap.set("n", "yoa", toggle, { desc = "Toggle autosave (buffer)" })
+vim.api.nvim_create_user_command("Autosave", toggle, { desc = "Toggle autosave (buffer)" })
 
+M.enabled = enabled
 return M

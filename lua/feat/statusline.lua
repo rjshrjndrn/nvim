@@ -1,4 +1,4 @@
--- Statusline: mode | branch | file [+] | diagnostics | lsp progress ... ft | l:c
+-- Statusline: mode | branch | file [+] | diagnostics | lsp progress ... autosave ft | l:c
 local M = {}
 
 local modes = {
@@ -31,7 +31,10 @@ function M.render()
   if diag ~= "" then parts[#parts + 1] = " " .. diag end
   local p = next(progress) and progress[next(progress)]
   if p then parts[#parts + 1] = " %#StlDim#" .. p .. "%*" end
-  parts[#parts + 1] = "%=" .. (vim.bo.filetype ~= "" and "%#StlDim#" .. vim.bo.filetype .. "%* " or "")
+  parts[#parts + 1] = "%="
+  local as = package.loaded["feat.autosave"] -- loaded after this module
+  if as and as.enabled(0) then parts[#parts + 1] = "%#StlDim#autosave%* " end
+  parts[#parts + 1] = (vim.bo.filetype ~= "" and "%#StlDim#" .. vim.bo.filetype .. "%* " or "")
   parts[#parts + 1] = "%#" .. m[2] .. "# %l:%c %*"
   return table.concat(parts)
 end
