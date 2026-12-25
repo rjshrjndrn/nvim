@@ -125,6 +125,15 @@ local function pack_update(cmd)
   return r
 end
 
+test("pi: starts through the zsh function that loads its secrets", function()
+  local home = vim.fn.tempname()
+  vim.fn.mkdir(home, "p")
+  vim.fn.writefile({ "function pi() { print -r -- \"function got: $*\" }" }, home .. "/.aliases")
+  local cmd = vim.list_extend(require("pi.config").get_launch_cmd(), { "a b" })
+  local out = vim.system(cmd, { env = { HOME = home }, text = true }):wait().stdout
+  assert(out:find("^function got: .*a b\n$"), out) -- the plugin adds --skill before the prompt
+end)
+
 test(":PackUpdate fetches in background, review tab opens after last fetch", function()
   local r = pack_update("PackUpdate")
   local ok, err = pcall(function()

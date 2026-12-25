@@ -222,6 +222,10 @@ lazy({
   keys = pi_keys,
   config = function()
     require("pi.backends").register("omp", { bin = "omp" })
-    require("pi").setup({ backend = "pi" })
+    -- the zsh function `pi` gives pi its secrets from gopass
+    require("pi").setup({
+      backend = "pi",
+      backend_opts = { bin = "zsh", extra_args = { "-c", 'source ~/.aliases; pi "$@"', "pi" } },
+    })
   end,
 })
