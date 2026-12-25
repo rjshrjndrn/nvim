@@ -14,8 +14,25 @@ local real_age = vim.fn.exepath("age")
 vim.fn.system({ "age-keygen", "-o", tmp .. "/key" })
 vim.fn.writefile({ vim.trim(vim.system({ "age-keygen", "-y", tmp .. "/key" }, { text = true }):wait().stdout) }, tmp .. "/pub")
 script("age", { "echo 'age: warning: test' >&2", "exec " .. real_age .. ' "$@"' })
-local function unlocked() script("gopass", { '[ "$*" = "cat files/age.key" ] && exec cat ' .. tmp .. "/key", "exit 11" }) end
-local function locked() script("gopass", { "echo 'gopass: locked' >&2", "exit 11" }) end
+-- like the real one: exit 11 while locked, and `age agent unlock` reads the PIN from stdin
+script("gopass", {
+  "cd " .. tmp,
+  'case "$*" in',
+  '"cat files/age.key") [ -f unlocked ] && exec cat key; echo "gopass: locked" >&2; exit 11;;',
+  '"age agent unlock") [ -n "$GOPASS_AGE_STDIN_PASSPHRASE" ] && read -r pin && [ "$pin" = 1234 ] && touch unlocked;;',
+  "*) exit 1;;",
+  "esac",
+})
+local function unlocked() vim.fn.writefile({}, tmp .. "/unlocked") end
+local function locked() vim.fn.delete(tmp .. "/unlocked") end
+local asked
+local function type_pin(pin)
+  asked = 0
+  vim.fn.inputsecret = function()
+    asked = asked + 1
+    return pin
+  end
+end
 vim.env.PATH = tmp .. "/bin:" .. vim.env.PATH
 age.setup({ public_key_path = tmp .. "/pub" })
 
@@ -36,19 +53,48 @@ end)
 
 test("decrypt: key from gopass gives the text back, no warning", function()
   unlocked()
+  type_pin("1234")
   age.decrypt_buffer()
   eq(lines(), { "one", "two" })
+  eq(asked, 0, "no PIN prompt while unlocked")
 end)
 
-test("locked gopass: buffer unchanged, message says how to unlock", function()
+test("locked gopass: wrong PIN leaves the buffer unchanged", function()
   age.encrypt_buffer()
   local before = lines()
   locked()
+  type_pin("9999")
   messages = {}
   age.decrypt_buffer()
   eq(lines(), before)
+  eq(asked, 1)
+  eq(messages, { { "gopass is still locked: wrong PIN?", vim.log.levels.ERROR } })
+end)
+
+test("locked gopass: no PIN typed cancels without a change", function()
+  local before = lines()
+  type_pin("")
+  messages = {}
+  age.decrypt_buffer()
+  eq(lines(), before)
+  eq(messages, {})
+end)
+
+test("locked gopass: right PIN unlocks and decrypts", function()
+  type_pin("1234")
+  age.decrypt_buffer()
+  eq(lines(), { "one", "two" })
+  eq(asked, 1)
+end)
+
+test("decrypt error: buffer unchanged, no PIN prompt", function()
+  buffer({ "not encrypted" })
+  type_pin("1234")
+  messages = {}
+  age.decrypt_buffer()
+  eq(lines(), { "not encrypted" })
+  eq(asked, 0)
   eq(messages[1][2], vim.log.levels.ERROR)
-  assert(messages[1][1]:find("gopass cat files/age.key >/dev/null", 1, true), messages[1][1])
 end)
 
 test("encrypt error: buffer unchanged", function()

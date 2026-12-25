@@ -21,20 +21,36 @@ function M.encrypt_buffer()
   vim.notify("Buffer encrypted with age", vim.log.levels.INFO)
 end
 
+local GOPASS_LOCKED = 11 -- gopass: failed to decrypt
+
+local function decrypt(content)
+  -- The key stays in gopass. /dev/null: gopass must not read the buffer from stdin
+  local cmd = "key=$(gopass cat files/age.key </dev/null) || exit; age -d -i <(print -r -- $key)"
+  return vim.system({ "zsh", "-c", cmd }, { stdin = content }):wait()
+end
+
 function M.decrypt_buffer()
   -- Get current buffer content
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local content = table.concat(lines, "\n")
 
-  -- The key stays in gopass. /dev/null: gopass cannot ask for the PIN inside nvim
-  local cmd = "age -d -i <(gopass cat files/age.key </dev/null)"
-  local r = vim.system({ "zsh", "-c", cmd }, { stdin = content }):wait()
+  local r = decrypt(content)
+  if r.code == GOPASS_LOCKED then
+    local ok, pin = pcall(vim.fn.inputsecret, "gopass PIN: ") -- Ctrl-C raises an error
+    if not ok or pin == "" then return end
+    local unlock = vim.system({ "gopass", "age", "agent", "unlock" }, {
+      stdin = pin .. "\n",
+      env = { GOPASS_AGE_STDIN_PASSPHRASE = "1" },
+    }):wait()
+    if unlock.code ~= 0 then
+      vim.notify("gopass is still locked: wrong PIN?", vim.log.levels.ERROR)
+      return
+    end
+    r = decrypt(content)
+  end
 
   if r.code ~= 0 then
-    vim.notify(
-      "Decryption failed. If gopass is locked, run this in a terminal: gopass cat files/age.key >/dev/null\n" .. r.stderr,
-      vim.log.levels.ERROR
-    )
+    vim.notify("Decryption failed: " .. r.stderr, vim.log.levels.ERROR)
     return
   end
 
