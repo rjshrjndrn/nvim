@@ -3,13 +3,14 @@ local g = vim.api.nvim_create_augroup("core", { clear = true })
 
 au("TextYankPost", { group = g, callback = function() vim.hl.on_yank() end })
 
--- secrets never hit disk via undo/swap/backup
+-- secrets never hit disk via undo/swap/backup, or via shada (copied text)
 au({ "BufReadPre", "BufNewFile" }, {
   group = g,
-  pattern = { "*.age", "*.gpg", "*.enc", "*.encrypted" },
+  pattern = { "*.age", "*.gpg", "*.enc", "*.encrypted", "*/.cred/*", "*/.aws/*", ".env*", "*.env" },
   callback = function()
     vim.bo.undofile, vim.bo.swapfile = false, false
     vim.o.backup, vim.o.writebackup = false, false
+    vim.o.shada = vim.o.shada:gsub("<%d+", "<0") -- save no registers from this session
   end,
 })
 

@@ -147,11 +147,25 @@ test("<leader>e reveals the current file: its folder, cursor on it", function()
   vim.cmd("silent! %bwipe!")
 end)
 
-test("autocmds: undo disabled for *.age", function()
-  vim.cmd("edit " .. vim.fn.tempname() .. ".age")
-  eq(vim.bo.undofile, false)
-  eq(vim.bo.swapfile, false)
-  vim.cmd("bwipe!")
+test("autocmds: secret files leave no undo, swap or copied text on disk", function()
+  local dir, orig = vim.fn.tempname(), vim.o.shada
+  local function saved(path) -- copy the text of a file, and return what shada saves
+    vim.o.shada = orig
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    vim.fn.writefile({ "MARKER" }, path)
+    vim.cmd("edit " .. path)
+    vim.cmd('normal! "ayy') -- "a: plain yy goes to the system clipboard
+    vim.cmd("wshada! " .. dir .. "/shada")
+    return table.concat(vim.fn.readfile(dir .. "/shada", "b"), "\n"):find("MARKER") ~= nil
+  end
+  eq(saved(dir .. "/plain.txt"), true, "normal file: copied text is saved")
+  eq(vim.bo.undofile, true, "normal file: undo is saved")
+  for _, f in ipairs({ "x.age", ".cred/org/key.pem", ".aws/credentials", "app/.env", "app/.env.local", "app/prod.env" }) do
+    eq(saved(dir .. "/" .. f), false, f)
+    eq({ vim.bo.undofile, vim.bo.swapfile }, { false, false }, f)
+  end
+  assert(vim.o.shada:find("'1000"), "recent files are still saved")
+  vim.o.shada = orig
 end)
 
 test("autocmds: argocd Application yaml gets its filetype", function()
